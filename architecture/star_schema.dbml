@@ -1,0 +1,157 @@
+// RetailPulse AI star schema. Paste into https://dbdiagram.io to edit.
+// Grain and SCD details: docs/star_schema.md
+
+Table fact_order_items {
+  order_item_key bigint [pk]
+  order_id varchar [note: 'degenerate']
+  order_item_id int
+  purchase_date_key int
+  shipping_limit_date_key int
+  customer_key bigint
+  seller_key bigint
+  product_key bigint
+  order_status varchar
+  is_sale boolean
+  price decimal
+  freight_value decimal
+  item_gmv decimal
+  Note: 'Grain: one row per item line (order_id, order_item_id)'
+}
+
+Table fact_orders {
+  order_key bigint [pk]
+  order_id varchar [note: 'degenerate']
+  customer_key bigint
+  customer_id varchar
+  order_status varchar
+  is_sale boolean
+  purchase_date_key int
+  approved_date_key int
+  carrier_date_key int
+  delivered_date_key int
+  estimated_date_key int
+  item_count int
+  seller_count int
+  order_product_revenue decimal
+  order_freight decimal
+  order_gmv decimal
+  order_payment_total decimal
+  delivery_days int
+  delay_days int
+  is_delivered boolean
+  is_late boolean
+  Note: 'Grain: one row per order'
+}
+
+Table fact_payments {
+  payment_key bigint [pk]
+  order_id varchar [note: 'degenerate']
+  payment_sequential int
+  purchase_date_key int
+  customer_key bigint
+  is_sale boolean
+  payment_type varchar
+  payment_installments int
+  payment_value decimal
+  Note: 'Grain: one row per payment (order_id, payment_sequential)'
+}
+
+Table fact_reviews {
+  review_key bigint [pk]
+  order_id varchar [note: 'degenerate']
+  review_id varchar
+  customer_key bigint
+  purchase_date_key int
+  review_creation_date_key int
+  review_answer_date_key int
+  review_score smallint
+  is_low_score boolean
+  has_comment boolean
+  Note: 'Grain: latest review per order'
+}
+
+Table dim_customer {
+  customer_key bigint [pk]
+  customer_unique_id varchar
+  zip_code_prefix varchar
+  city varchar
+  state varchar
+  geography_key bigint
+  valid_from date
+  valid_to date
+  is_current boolean
+  Note: 'SCD2 on customer_unique_id'
+}
+
+Table dim_seller {
+  seller_key bigint [pk]
+  seller_id varchar
+  zip_code_prefix varchar
+  city varchar
+  state varchar
+  geography_key bigint
+  valid_from date
+  valid_to date
+  is_current boolean
+  Note: 'SCD2 on seller_id'
+}
+
+Table dim_product {
+  product_key bigint [pk]
+  product_id varchar
+  category_name_pt varchar
+  category_name_en varchar
+  weight_g int
+  length_cm int
+  height_cm int
+  width_cm int
+  photos_qty int
+  Note: 'SCD1'
+}
+
+Table dim_geography {
+  geography_key bigint [pk]
+  zip_code_prefix varchar
+  city varchar
+  state varchar
+  region varchar
+  latitude double
+  longitude double
+  Note: 'SCD1, one row per ZIP prefix'
+}
+
+Table dim_date {
+  date_key int [pk]
+  date date
+  year int
+  quarter int
+  month int
+  year_month varchar
+  day_of_week int
+  is_weekend boolean
+  is_partial_month boolean
+}
+
+Ref: fact_order_items.customer_key > dim_customer.customer_key
+Ref: fact_order_items.seller_key > dim_seller.seller_key
+Ref: fact_order_items.product_key > dim_product.product_key
+Ref: fact_order_items.purchase_date_key > dim_date.date_key
+Ref: fact_order_items.shipping_limit_date_key > dim_date.date_key
+
+Ref: fact_orders.customer_key > dim_customer.customer_key
+Ref: fact_orders.purchase_date_key > dim_date.date_key
+Ref: fact_orders.approved_date_key > dim_date.date_key
+Ref: fact_orders.carrier_date_key > dim_date.date_key
+Ref: fact_orders.delivered_date_key > dim_date.date_key
+Ref: fact_orders.estimated_date_key > dim_date.date_key
+
+Ref: fact_payments.customer_key > dim_customer.customer_key
+Ref: fact_payments.purchase_date_key > dim_date.date_key
+
+Ref: fact_reviews.customer_key > dim_customer.customer_key
+Ref: fact_reviews.purchase_date_key > dim_date.date_key
+Ref: fact_reviews.review_creation_date_key > dim_date.date_key
+Ref: fact_reviews.review_answer_date_key > dim_date.date_key
+
+Ref: dim_customer.geography_key > dim_geography.geography_key
+Ref: dim_seller.geography_key > dim_geography.geography_key
